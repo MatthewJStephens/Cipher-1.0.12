@@ -1,0 +1,151 @@
+<Window x:Class="WpfRSA.CurveVisualizationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Elliptic Curve Visualizer" Height="720" Width="1100"
+        MinHeight="550" MinWidth="850"
+        WindowStartupLocation="CenterScreen"
+        Background="#1E1E2E">
+
+    <Window.Resources>
+        <!-- Shared style for info labels -->
+        <Style x:Key="InfoLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#CDD6F4"/>
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="SectionHeader" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#89B4FA"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,10,0,4"/>
+        </Style>
+        <Style x:Key="ValueText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#A6E3A1"/>
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="8,1,0,1"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+            <!-- Left: canvas area -->
+            <ColumnDefinition Width="*" MinWidth="400"/>
+            <!-- Splitter -->
+            <ColumnDefinition Width="Auto"/>
+            <!-- Right: info panel -->
+            <ColumnDefinition Width="320" MinWidth="260"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ═══ LEFT: Visualization Area ═══ -->
+        <DockPanel Grid.Column="0">
+            <!-- Toolbar row at top -->
+            <Border DockPanel.Dock="Top" Background="#313244" CornerRadius="6" Padding="8,6" Margin="0,0,0,6">
+                <WrapPanel VerticalAlignment="Center">
+                    <TextBlock Text="Curve:" Foreground="#CDD6F4" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12"/>
+                    <ComboBox x:Name="ComboCurve" Width="150" VerticalAlignment="Center"
+                              SelectionChanged="ComboCurve_SelectionChanged"/>
+
+                    <Separator Style="{x:Null}" Width="16"/>
+
+                    <TextBlock Text="Zoom:" Foreground="#CDD6F4" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12"/>
+                    <Slider x:Name="SliderZoom" Width="120" Minimum="0.5" Maximum="4.0" Value="1.0"
+                            VerticalAlignment="Center" SmallChange="0.1" LargeChange="0.5"
+                            ValueChanged="SliderZoom_ValueChanged"/>
+                    <TextBlock x:Name="TextZoomLevel" Text="1.0×" Foreground="#CDD6F4" VerticalAlignment="Center"
+                               Margin="4,0,0,0" FontSize="11" Width="32"/>
+
+                    <Separator Style="{x:Null}" Width="16"/>
+
+                    <CheckBox x:Name="CheckShowContinuous" Content="Real curve" IsChecked="True"
+                              Foreground="#CDD6F4" VerticalAlignment="Center" Margin="0,0,10,0"
+                              Checked="ToggleLayer_Changed" Unchecked="ToggleLayer_Changed"/>
+                    <CheckBox x:Name="CheckShowDiscrete" Content="Finite field points" IsChecked="True"
+                              Foreground="#CDD6F4" VerticalAlignment="Center"
+                              Checked="ToggleLayer_Changed" Unchecked="ToggleLayer_Changed"/>
+                </WrapPanel>
+            </Border>
+
+            <!-- Status bar at bottom -->
+            <Border DockPanel.Dock="Bottom" Background="#313244" CornerRadius="6" Padding="8,4" Margin="0,6,0,0">
+                <DockPanel>
+                    <TextBlock x:Name="TextPointCount" Text="Points: 0" Style="{StaticResource InfoLabel}" FontSize="11"
+                               DockPanel.Dock="Left"/>
+                    <TextBlock x:Name="TextHoverInfo" Text="" Style="{StaticResource InfoLabel}" FontSize="11"
+                               HorizontalAlignment="Right" DockPanel.Dock="Right"/>
+                </DockPanel>
+            </Border>
+
+            <!-- Canvas with clipping -->
+            <Border Background="#181825" CornerRadius="6" ClipToBounds="True">
+                <Canvas x:Name="CurveCanvas" SizeChanged="CurveCanvas_SizeChanged"
+                        MouseMove="CurveCanvas_MouseMove" MouseLeave="CurveCanvas_MouseLeave"/>
+            </Border>
+        </DockPanel>
+
+        <!-- ═══ SPLITTER ═══ -->
+        <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center"
+                      VerticalAlignment="Stretch" Background="Transparent"/>
+
+        <!-- ═══ RIGHT: Info Panel ═══ -->
+        <Border Grid.Column="2" Background="#313244" CornerRadius="6" Margin="4,0,0,0">
+            <DockPanel>
+                <!-- Header -->
+                <Border DockPanel.Dock="Top" Background="#45475A" CornerRadius="6,6,0,0" Padding="10,8">
+                    <TextBlock x:Name="TextCurveTitle" Text="Curve Parameters"
+                               Foreground="#CDD6F4" FontSize="15" FontWeight="Bold"
+                               FontFamily="Segoe UI"/>
+                </Border>
+
+                <!-- Scrollable content -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10,0,6,10">
+                    <StackPanel x:Name="PanelInfo">
+                        <!-- Equation -->
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="Equation"/>
+                        <Border Background="#45475A" CornerRadius="4" Padding="8,6" Margin="0,0,0,2">
+                            <TextBlock x:Name="TextEquation" Style="{StaticResource ValueText}"
+                                       FontSize="13" Foreground="#F9E2AF"/>
+                        </Border>
+
+                        <!-- Actual parameters -->
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="Domain Parameters"/>
+                        <StackPanel x:Name="PanelDomainParams"/>
+
+                        <!-- Generator point -->
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="Generator Point G"/>
+                        <StackPanel x:Name="PanelGeneratorPoint"/>
+
+                        <!-- Visualization parameters -->
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="Visualization Parameters"/>
+                        <TextBlock x:Name="TextVisualParams" Style="{StaticResource ValueText}"/>
+
+                        <!-- Legend -->
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="Legend"/>
+                        <StackPanel Margin="8,2,0,0">
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                <Ellipse Width="10" Height="10" Fill="#F38BA8" Margin="0,0,6,0"/>
+                                <TextBlock Text="Continuous curve (over ℝ)" Style="{StaticResource InfoLabel}" FontSize="11"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                <Ellipse Width="10" Height="10" Fill="#89B4FA" Margin="0,0,6,0"/>
+                                <TextBlock Text="Finite field points (mod p)" Style="{StaticResource InfoLabel}" FontSize="11"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                <Ellipse Width="10" Height="10" Fill="#A6E3A1" Margin="0,0,6,0"/>
+                                <TextBlock Text="Generator point G" Style="{StaticResource InfoLabel}" FontSize="11"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- Educational note -->
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="Educational Note"/>
+                        <TextBlock Style="{StaticResource InfoLabel}" FontSize="11" Margin="8,2,0,0"
+                                   Text="The visualization uses small parameters so the curve shape and finite-field point pattern are visible. Real cryptographic curves operate over prime fields of 256–521 bits, far too large to plot directly."/>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

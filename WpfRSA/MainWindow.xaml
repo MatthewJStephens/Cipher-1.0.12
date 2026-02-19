@@ -1,0 +1,395 @@
+﻿<Window x:Class="WpfRSA.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:WpfRSA"
+        mc:Ignorable="d"
+        Title="Public Key Cryptography Calculator 1.0.11" Height="1000" Width="980">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Main Content -->
+        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+            <Grid Margin="10">
+                <!-- Algorithm Selection -->
+                <TabControl x:Name="TabAlgorithms" SelectionChanged="TabAlgorithms_SelectionChanged">
+                    <!-- RSA Tab -->
+                    <TabItem Header="RSA Encryption" x:Name="TabRSA">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="169*"/>
+                                <ColumnDefinition Width="785*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- Key Generation Section -->
+                            <GroupBox Grid.Row="0" Header="RSA Key Generation" Margin="0,5,0,10" Padding="5" Grid.ColumnSpan="2">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="200"/>
+                                        <ColumnDefinition Width="120"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Prime Range -->
+                                    <Label Grid.Row="0" Grid.Column="0" Content="Prime Range:" VerticalAlignment="Center" FontWeight="Bold"/>
+                                    <StackPanel Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal">
+                                        <TextBox x:Name="TextBoxMinPrime" Width="90" Margin="5" Text="10"/>
+                                        <TextBlock VerticalAlignment="Center" Text="to"/>
+                                        <TextBox x:Name="TextBoxMaxPrime" Width="90" Margin="5" Text="100"/>
+                                    </StackPanel>
+
+                                    <!-- p -->
+                                    <Label Grid.Row="1" Grid.Column="0" Content="p (private prime 1):" VerticalAlignment="Center" ToolTip="First prime number (private)"/>
+                                    <TextBox x:Name="TextBoxP" Grid.Row="1" Grid.Column="1" Margin="5"/>
+                                    <Button Grid.Row="1" Grid.Column="2" Content="Random Prime" Margin="5" x:Name="ButtonRandomP" Click="ButtonRandomP_Click"/>
+
+                                    <!-- q -->
+                                    <Label Grid.Row="2" Grid.Column="0" Content="q (private prime 2):" VerticalAlignment="Center" ToolTip="Second prime number (private)"/>
+                                    <TextBox x:Name="TextBoxQ" Grid.Row="2" Grid.Column="1" Margin="5"/>
+                                    <Button Grid.Row="2" Grid.Column="2" Content="Random Prime" Margin="5" x:Name="ButtonRandomQ" Click="ButtonRandomQ_Click"/>
+
+                                    <!-- n -->
+                                    <Label Grid.Row="3" Grid.Column="0" Content="n (public modulus):" VerticalAlignment="Center" ToolTip="Public modulus: n = p × q"/>
+                                    <TextBox x:Name="TextBoxN" Grid.Row="3" Grid.Column="1" Margin="5" IsReadOnly="True" Background="#FFF0F0F0"/>
+                                    <Button Grid.Row="3" Grid.Column="2" Content="Calculate n" Margin="5" x:Name="ButtonCalculateN" Click="ButtonCalculateN_Click"/>
+
+                                    <!-- e -->
+                                    <Label Grid.Row="4" Grid.Column="0" Content="e (public exponent):" VerticalAlignment="Center" ToolTip="Public exponent (encryption key)"/>
+                                    <TextBox x:Name="TextBoxE" Grid.Row="4" Grid.Column="1" Margin="5"/>
+                                    <Button Grid.Row="4" Grid.Column="2" Content="Find Coprime e" Margin="5" x:Name="ButtonFindE" Click="ButtonFindE_Click"/>
+                                </Grid>
+                            </GroupBox>
+
+                            <!-- Encryption Section -->
+                            <GroupBox Grid.Row="1" Header="RSA Encryption" Margin="0,5,0,10" Padding="5" Background="#F0FFF0" Grid.ColumnSpan="2">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="200"/>
+                                        <ColumnDefinition Width="120"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- ASCII to Integer Conversion -->
+                                    <Label Grid.Row="0" Grid.Column="0" Content="ASCII Text:" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="TextBoxAsciiInput" Grid.Row="0" Grid.Column="1" Margin="5" Text="ABC"/>
+                                    <Button Grid.Row="0" Grid.Column="2" Content="Convert to Integer" Margin="5" x:Name="ButtonConvertAscii" Click="ButtonConvertAscii_Click"/>
+
+                                    <!-- m - message -->
+                                    <Label Grid.Row="1" Grid.Column="0" Content="m (plaintext message):" VerticalAlignment="Center" ToolTip="Original numeric message to encrypt"/>
+                                    <TextBox x:Name="TextBoxM" Grid.Row="1" Grid.Column="1" Margin="5"/>
+                                    <Button Grid.Row="1" Grid.Column="3" Content="Encrypt →" Margin="5" x:Name="ButtonEncrypt" Click="ButtonEncrypt_Click"/>
+
+                                    <!-- c -->
+                                    <Label Grid.Row="2" Grid.Column="0" Content="c (ciphertext):" VerticalAlignment="Center" ToolTip="Encrypted message"/>
+                                    <TextBox x:Name="TextBoxC" Grid.Row="2" Grid.Column="1" Margin="5" IsReadOnly="True" Background="#FFF0F0F0"/>
+                                </Grid>
+                            </GroupBox>
+
+                            <!-- Decryption Section -->
+                            <GroupBox Grid.Row="2" Header="RSA Decryption" Margin="0,5,0,10" Padding="5" Background="#FFF0F0" Grid.ColumnSpan="2">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="200"/>
+                                        <ColumnDefinition Width="120"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- d -->
+                                    <Label Grid.Row="0" Grid.Column="0" Content="d (private exponent):" VerticalAlignment="Center" ToolTip="Private exponent (decryption key)"/>
+                                    <TextBox x:Name="TextBoxD" Grid.Row="0" Grid.Column="1" Margin="5"/>
+                                    <Button Grid.Row="0" Grid.Column="2" Content="Find d" Margin="5" x:Name="ButtonFindD" Click="ButtonFindD_Click"/>
+                                    <Button Grid.Row="0" Grid.Column="3" Content="← Decrypt" Margin="5" x:Name="ButtonDecrypt" Click="ButtonDecrypt_Click"/>
+
+                                    <!-- Decrypted message -->
+                                    <Label Grid.Row="1" Grid.Column="0" Content="m (decrypted):" VerticalAlignment="Center" ToolTip="Decrypted numeric message"/>
+                                    <TextBox x:Name="TextBoxDecryptedM" Grid.Row="1" Grid.Column="1" Margin="5" IsReadOnly="True" Background="#FFF0F0F0"/>
+
+                                    <!-- Convert back to ASCII -->
+                                    <Button Grid.Row="2" Grid.Column="3" Content="Convert to ASCII" Margin="5" x:Name="ButtonConvertToAscii" Click="ButtonConvertToAscii_Click"/>
+                                </Grid>
+                            </GroupBox>
+                        </Grid>
+                    </TabItem>
+
+                    <!-- ECC Tab -->
+                    <TabItem Header="Elliptic Curve Cryptography" x:Name="TabECC" Margin="-2,-2,-2,2">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- ECC Key Generation Section -->
+                            <GroupBox Grid.Row="0" Header="ECC Key Generation" Margin="0,5,0,10" Padding="5">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="200"/>
+                                        <ColumnDefinition Width="250"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Curve Selection -->
+                                    <Label Grid.Column="0" Content="Curve Name:" VerticalAlignment="Center" FontWeight="Bold" Height="26"/>
+                                    <ComboBox x:Name="ComboBoxCurveName" Grid.Row="0" Grid.Column="1" Margin="5,5,5,5" 
+              SelectionChanged="ComboBoxCurveName_SelectionChanged"/>
+
+                                    <!-- Key Generation Method -->
+                                    <Label Grid.Row="0" Grid.Column="2" Content="Key Generation Method:" VerticalAlignment="Center" Margin="5,0,0,0"/>
+                                    <ComboBox x:Name="ComboBoxKeyGenMethod" Grid.Row="0" Grid.Column="3" Margin="5,5,5,5" 
+              SelectionChanged="ComboBoxKeyGenMethod_SelectionChanged">
+                                        <ComboBoxItem Content="Windows CNG (Random)" IsSelected="True"/>
+                                        <ComboBoxItem Content="Manual (Point Operations)"/>
+                                        <ComboBoxItem Content="Deterministic (SHA-256)"/>
+                                    </ComboBox>
+
+                                    <!-- Generate Button (moved to row 1) -->
+                                    <Button Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Content="Generate Keys" Margin="5,5,5,5" 
+            x:Name="ButtonGenerateECCKeys" Click="ButtonGenerateECCKeys_Click"/>
+
+                                    <!-- Curve Parameters -->
+                                    <Label Grid.Row="2" Grid.Column="0" Content="Curve Equation:" VerticalAlignment="Center" Height="26"/>
+                                    <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="5,5,5,5" IsReadOnly="True"
+             x:Name="TextBoxCurveEquation" Text="y² = x³ + ax + b (mod p)"/>
+
+                                    <!-- Draw Curve Button -->
+                                    <Button Grid.Row="2" Grid.Column="3" Content="Draw Curve" Margin="5,5,5,5" 
+                    x:Name="ButtonDrawCurve" Click="ButtonDrawCurve_Click"/>
+
+                                    <!-- Curve Parameters a, b, p -->
+                                    <Label Grid.Row="3" Grid.Column="0" Content="Curve Parameters:" VerticalAlignment="Center" Height="26"/>
+                                    <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal">
+                                        <Label Content="a =" VerticalAlignment="Center" Margin="5,0,0,0"/>
+                                        <TextBox x:Name="TextBoxCurveA" Width="60" Margin="5" IsReadOnly="False" Background="#FFF0F0F0"
+                        ToolTip="Coefficient a in curve equation y² = x³ + ax + b (mod p)" TextChanged="TextBoxCurveA_TextChanged"/>
+                                        <Label Content="b =" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="TextBoxCurveB" Width="60" Margin="5" IsReadOnly="False" Background="#FFF0F0F0"
+                        ToolTip="Coefficient b in curve equation y² = x³ + ax + b (mod p)" TextChanged="TextBoxCurveB_TextChanged"/>
+                                        <Label Content="p =" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="TextBoxCurveP" Width="200" Margin="5" IsReadOnly="False" Background="#FFF0F0F0"
+                        ToolTip="Prime modulus p in curve equation y² = x³ + ax + b (mod p)" TextChanged="TextBoxCurveP_TextChanged"/>
+                                    </StackPanel>
+
+                                    <!-- Generator Point Parameters -->
+                                    <Label Grid.Row="4" Grid.Column="0" Content="Generator Point (G):" VerticalAlignment="Center" Height="26" 
+                   ToolTip="Base point used for scalar multiplication"/>
+                                    <StackPanel Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal">
+                                        <Label Content="x =" VerticalAlignment="Center" Margin="5,0,0,0"/>
+                                        <TextBox x:Name="TextBoxGeneratorX" Width="160" Margin="5" IsReadOnly="True" Background="#FFF0F0F0"
+                        ToolTip="X coordinate of the generator point"/>
+                                        <Label Content="y =" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="TextBoxGeneratorY" Width="160" Margin="5" IsReadOnly="True" Background="#FFF0F0F0"
+                        ToolTip="Y coordinate of the generator point"/>
+                                    </StackPanel>
+
+                                    <!-- Subgroup Order and Cofactor -->
+                                    <Label Grid.Row="5" Grid.Column="0" Content="Curve Order:" VerticalAlignment="Center" Height="26" 
+                   ToolTip="Order of the curve (n) and cofactor (h)"/>
+                                    <StackPanel Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal">
+                                        <Label Content="n =" VerticalAlignment="Center" Margin="5,0,0,0"/>
+                                        <TextBox x:Name="TextBoxCurveOrder" Width="280" Margin="5" IsReadOnly="True" Background="#FFF0F0F0"
+                        ToolTip="Order of the base point/subgroup size"/>
+                                        <Label Content="h =" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="TextBoxCofactor" Width="40" Margin="5" IsReadOnly="True" Background="#FFF0F0F0"
+                        ToolTip="Cofactor: #E(Fp)/n"/>
+                                    </StackPanel>
+
+                                    <!-- Private Key -->
+                                    <Label Grid.Row="6" Grid.Column="0" Content="Private Key (d):" VerticalAlignment="Center" 
+                   ToolTip="Random integer in range [1, n-1] where n is curve order" Height="26"/>
+                                    <TextBox Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="3" x:Name="TextBoxECCPrivateKey" 
+                     Margin="5,5,5,5" IsReadOnly="True" Background="#FFF0F0F0"/>
+
+                                    <!-- Public Key -->
+                                    <Label Grid.Row="7" Grid.Column="0" Content="Public Key (Q):" VerticalAlignment="Center"
+                   ToolTip="Point Q = d × G, where G is generator point" Height="26"/>
+                                    <TextBlock Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="3" Text="Public Key = d × G (Base Point)" 
+                       VerticalAlignment="Center" Margin="5,0,5,0" Height="16"/>
+
+                                    <!-- Public Key X -->
+                                    <Label Grid.Row="8" Grid.Column="0" Content="Public Key X:" VerticalAlignment="Center" Height="26"/>
+                                    <TextBox Grid.Row="8" Grid.Column="1" Grid.ColumnSpan="3" x:Name="TextBoxPublicKeyX" 
+                     Margin="5,5,5,5" IsReadOnly="True" Background="#FFF0F0F0"/>
+
+                                    <!-- Public Key Y -->
+                                    <Label Grid.Row="9" Grid.Column="0" Content="Public Key Y:" VerticalAlignment="Center" Height="26"/>
+                                    <TextBox Grid.Row="9" Grid.Column="1" Grid.ColumnSpan="3" x:Name="TextBoxPublicKeyY" 
+                     Margin="5,5,5,5" IsReadOnly="True" Background="#FFF0F0F0"/>
+
+                                    <!-- Address Format Selection -->
+                                    <Label Grid.Row="10" Grid.Column="0" Content="Address Format:" VerticalAlignment="Center" Height="26"/>
+                                    <ComboBox x:Name="ComboBoxAddressFormat" Grid.Row="10" Grid.Column="1" Margin="5,5,5,5" 
+                     SelectionChanged="ComboBoxAddressFormat_SelectionChanged" ToolTip="Select cryptocurrency address format">
+                                        <ComboBoxItem Content="Bitcoin" IsSelected="True"/>
+                                        <ComboBoxItem Content="Bitcoin Testnet"/>
+                                        <ComboBoxItem Content="Bitcoin Compressed"/>
+                                        <ComboBoxItem Content="Bitcoin Cash"/>
+                                        <ComboBoxItem Content="Litecoin"/>
+                                        <ComboBoxItem Content="Ethereum"/>
+                                    </ComboBox>
+
+                                    <!-- Generate Address Button -->
+                                    <Button Grid.Row="10" Grid.Column="2" Content="Format Address" Margin="5,5,5,5" 
+                                            x:Name="ButtonFormatAddress" Click="ButtonFormatAddress_Click"/>
+
+                                    <!-- Cryptocurrency Address Display -->
+                                    <Label Grid.Row="11" Grid.Column="0" Content="Crypto Address:" VerticalAlignment="Center" Height="26" 
+                   ToolTip="Cryptocurrency address derived from public key"/>
+                                    <TextBox Grid.Row="11" Grid.Column="1" Grid.ColumnSpan="3" x:Name="TextBoxBitcoinPublicKey" 
+                     Margin="5,5,5,5" IsReadOnly="True" Background="#FFF0F0F0"/>
+                                </Grid>
+                            </GroupBox>
+
+                            <!-- Combined ECC Encryption/Decryption Section -->
+                            <GroupBox Grid.Row="1" Header="ECC Encryption/Decryption" Margin="0,5,0,10" Padding="5" Background="#F0F5FF">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="120"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Scheme Selection -->
+                                    <Label Grid.Row="0" Grid.Column="0" Content="Encryption Scheme:" VerticalAlignment="Center" FontWeight="Bold"/>
+                                    <ComboBox x:Name="ComboBoxECCScheme" Grid.Row="0" Grid.Column="1" Margin="5" 
+              SelectionChanged="ComboBoxECCScheme_SelectionChanged" ToolTip="Select ECC encryption scheme">
+                                        <ComboBoxItem Content="ECIES" IsSelected="True"/>
+                                        <ComboBoxItem Content="ECDH+AES"/>
+                                        <ComboBoxItem Content="ECC ElGamal"/>
+                                        <ComboBoxItem Content="Bitcoin"/>
+                                        <ComboBoxItem Content="Ethereum"/>
+                                        <ComboBoxItem Content="Custom"/>
+                                    </ComboBox>
+
+                                    <!-- Plaintext -->
+                                    <Label Grid.Row="1" Grid.Column="0" Content="Plaintext:" VerticalAlignment="Center"/>
+                                    <TextBox Grid.Row="1" Grid.Column="1" x:Name="TextBoxECCPlaintext" Margin="5" Text="Hello"/>
+                                    <Button Grid.Row="1" Grid.Column="2" Content="Encrypt →" Margin="5" 
+                                            x:Name="ButtonECCEncrypt" Click="ButtonECCEncrypt_Click"/>
+
+                                    <!-- Ciphertext -->
+                                    <Label Grid.Row="2" Grid.Column="0" Content="Ciphertext:" VerticalAlignment="Center"/>
+                                    <TextBox Grid.Row="2" Grid.Column="1" x:Name="TextBoxECCCiphertext" Margin="5" 
+                                             AcceptsReturn="True" TextWrapping="Wrap" Height="60" IsReadOnly="True" 
+                                             Background="#FFF0F0F0" VerticalScrollBarVisibility="Auto"/>
+                                    <Button Grid.Row="2" Grid.Column="2" Content="← Decrypt" Margin="5" 
+                                            x:Name="ButtonECCDecrypt" Click="ButtonECCDecrypt_Click"/>
+
+                                    <!-- Deciphered Text -->
+                                    <Label Grid.Row="3" Grid.Column="0" Content="Deciphered Text:" VerticalAlignment="Center"/>
+                                    <TextBox Grid.Row="3" Grid.Column="1" x:Name="TextBoxECCDeciphered" Margin="5" 
+                                             AcceptsReturn="True" TextWrapping="Wrap" IsReadOnly="True" 
+                                             Background="#FFF0F0F0" VerticalScrollBarVisibility="Auto"/>
+
+                                    <!-- Description -->
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Margin="5" TextWrapping="Wrap">
+                                        <Run FontWeight="Bold">Note:</Run> ECIES (Elliptic Curve Integrated Encryption Scheme) 
+                                        combines key agreement, key derivation, and symmetric encryption. Only the holder of the private key can decrypt messages.
+                                    </TextBlock>
+                                </Grid>
+                            </GroupBox>
+
+                            <!-- ECC Signature Section -->
+                            <GroupBox Grid.Row="2" Header="ECC Digital Signature (ECDSA)" Margin="0,5,0,10" Padding="5" Background="#FFF0F0">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="120"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Message to sign -->
+                                    <Label Grid.Row="0" Grid.Column="0" Content="Message to Sign:" VerticalAlignment="Center"/>
+                                    <TextBox Grid.Row="0" Grid.Column="1" x:Name="TextBoxECCMessageToSign" Margin="5" Text="Hello"/>
+                                    <Button Grid.Row="0" Grid.Column="2" Content="Sign" Margin="5" 
+                                            x:Name="ButtonECCSign" Click="ButtonECCSign_Click"/>
+
+                                    <!-- Signature -->
+                                    <Label Grid.Row="1" Grid.Column="0" Content="Signature:" VerticalAlignment="Center"/>
+                                    <TextBox Grid.Row="1" Grid.Column="1" x:Name="TextBoxECCSignature" Margin="5" 
+                                             Height="60" TextWrapping="Wrap" AcceptsReturn="True" IsReadOnly="True"
+                                             Background="#FFF0F0F0" VerticalScrollBarVisibility="Auto"/>
+                                    <Button Grid.Row="1" Grid.Column="2" Content="Verify" Margin="5" 
+                                            x:Name="ButtonECCVerify" Click="ButtonECCVerify_Click"/>
+                                </Grid>
+                            </GroupBox>
+                        </Grid>
+                    </TabItem>
+                </TabControl>
+
+                <!-- Hidden TextBox to maintain compatibility with code -->
+                <TextBox x:Name="TextBoxWorking" Visibility="Collapsed" IsEnabled="False"/>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- Status Bar with Log Button -->
+        <StatusBar Grid.Row="1">
+            <StatusBarItem>
+                <Button Content="View Log" Width="80" Height="20" x:Name="ButtonViewLog" Click="ButtonViewLog_Click"/>
+            </StatusBarItem>
+            <StatusBarItem>
+                <Button Content="Clear Log" Width="80" Height="20" x:Name="ButtonClearWorking" Click="ButtonClearWorking_Click"/>
+            </StatusBarItem>
+            <StatusBarItem HorizontalAlignment="Right">
+                <TextBlock Text="Public Key Cryptography Calculator 1.0.11"/>
+            </StatusBarItem>
+        </StatusBar>
+    </Grid>
+</Window>
