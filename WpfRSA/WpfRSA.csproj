@@ -117,7 +117,6 @@
       <LastGenOutput>Resources.Designer.cs</LastGenOutput>
     </EmbeddedResource>
     <None Include="Documentation\AUDIT.md" />
-    <None Include="Documentation\concept-graph-format.md" />
     <None Include="Documentation\EDUCATIONAL-NOTES.md" />
     <None Include="Documentation\MATTSTEPHENS-SPEC.md" />
     <None Include="Properties\Settings.settings">
