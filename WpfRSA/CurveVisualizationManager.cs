@@ -48,8 +48,6 @@ namespace WpfRSA
             catch (Exception ex)
             {
                 Log($"Error displaying curve: {ex.Message}");
-                MessageBox.Show($"Error displaying curve: {ex.Message}", "Visualization Error",
-                               MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 

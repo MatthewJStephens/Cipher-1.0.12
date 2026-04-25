@@ -52,8 +52,11 @@ namespace WpfRSA
 
             // Get all curve parameters from the crypto service
             var fullParameters = eccService.GetFullCurveParameters();
-            double actualA = fullParameters.a;
-            double actualB = fullParameters.b;
+            // The actual A/B can exceed double range for real NIST curves; we keep them
+            // as BigInteger for honest text display and only cast to double at the
+            // very last moment when feeding the visualisation maths.
+            BigInteger actualA = fullParameters.a;
+            BigInteger actualB = fullParameters.b;
             BigInteger actualP = fullParameters.p;
             (string Gx, string Gy) generatorPoint = fullParameters.G;
             int cofactor = fullParameters.h;
@@ -315,7 +318,7 @@ namespace WpfRSA
         /// <param name="visualP">The visualization prime modulus.</param>
         private void AddAllCurveText(
             double width, double height,
-            double actualA, double actualB, BigInteger actualP,
+            BigInteger actualA, BigInteger actualB, BigInteger actualP,
             (string Gx, string Gy) generatorPoint, int cofactor, BigInteger order,
             double visualA, double visualB, int visualP)
         {
@@ -342,7 +345,11 @@ namespace WpfRSA
 
             // 2. Add actual curve parameters with full integer details
             string formattedP = actualP.ToString(); // Show full BigInteger value
-            string formattedB = actualB.ToString(); // Show full value
+            // For huge BigInteger b values, show condensed bit-length form;
+            // never lose precision via a lossy double conversion in the display.
+            string formattedB = (BigInteger.Abs(actualB) > BigInteger.Pow(10, 20))
+                ? $"~2^{Math.Log((double)BigInteger.Abs(actualB), 2):F0}"
+                : actualB.ToString();
             string formattedOrder = order.ToString(); // Show full order value
 
             // Format for better readability with special display for known curves

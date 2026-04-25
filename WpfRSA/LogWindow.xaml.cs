@@ -29,21 +29,25 @@ namespace WpfRSA
             if (!string.IsNullOrEmpty(TextBoxLog.Text))
             {
                 Clipboard.SetText(TextBoxLog.Text);
-                MessageBox.Show("Log content copied to clipboard.", "Copy Success", MessageBoxButton.OK, MessageBoxImage.Information);
+                Title = "Log — copied to clipboard";
             }
         }
 
+        private bool _clearArmed;
+
         private void ButtonClear_Click(object sender, RoutedEventArgs e)
         {
-            if (!string.IsNullOrEmpty(TextBoxLog.Text))
+            if (string.IsNullOrEmpty(TextBoxLog.Text)) return;
+            if (!_clearArmed)
             {
-                if (MessageBox.Show("Are you sure you want to clear the log?", "Confirm Clear",
-                    MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
-                {
-                    TextBoxLog.Clear();
-                    OnLogCleared?.Invoke();
-                }
+                _clearArmed = true;
+                Title = "Log — click Clear again to confirm";
+                return;
             }
+            _clearArmed = false;
+            Title = "Log";
+            TextBoxLog.Clear();
+            OnLogCleared?.Invoke();
         }
 
         private void ButtonClose_Click(object sender, RoutedEventArgs e)

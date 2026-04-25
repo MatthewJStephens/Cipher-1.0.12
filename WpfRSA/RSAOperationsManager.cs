@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Numerics;
@@ -76,7 +76,6 @@ namespace WpfRSA
             catch (Exception ex)
             {
                 Log($"Error generating prime P: {ex.Message}");
-                MessageBox.Show($"Error generating prime: {ex.Message}");
             }
         }
 
@@ -96,7 +95,6 @@ namespace WpfRSA
             catch (Exception ex)
             {
                 Log($"Error generating prime Q: {ex.Message}");
-                MessageBox.Show($"Error generating prime: {ex.Message}");
             }
         }
 
@@ -109,7 +107,7 @@ namespace WpfRSA
             {
                 if (string.IsNullOrWhiteSpace(pTextBox.Text) || string.IsNullOrWhiteSpace(qTextBox.Text))
                 {
-                    MessageBox.Show("Please generate values for p and q first.");
+                    Log("Please generate values for p and q first.");
                     return;
                 }
 
@@ -122,7 +120,6 @@ namespace WpfRSA
             catch (Exception ex)
             {
                 Log($"Error calculating modulus: {ex.Message}");
-                MessageBox.Show($"Error calculating n: {ex.Message}");
             }
         }
 
@@ -135,7 +132,7 @@ namespace WpfRSA
             {
                 if (string.IsNullOrWhiteSpace(pTextBox.Text) || string.IsNullOrWhiteSpace(qTextBox.Text))
                 {
-                    MessageBox.Show("Please generate values for p and q first.");
+                    Log("Please generate values for p and q first.");
                     return;
                 }
 
@@ -148,7 +145,6 @@ namespace WpfRSA
             catch (Exception ex)
             {
                 Log($"Error finding public exponent: {ex.Message}");
-                MessageBox.Show($"Error finding e: {ex.Message}");
             }
         }
 
@@ -163,7 +159,7 @@ namespace WpfRSA
                     string.IsNullOrWhiteSpace(qTextBox.Text) ||
                     string.IsNullOrWhiteSpace(eTextBox.Text))
                 {
-                    MessageBox.Show("Please generate values for p, q, and e first.");
+                    Log("Please generate values for p, q, and e first.");
                     return;
                 }
 
@@ -177,7 +173,6 @@ namespace WpfRSA
             catch (Exception ex)
             {
                 Log($"Error finding private exponent: {ex.Message}");
-                MessageBox.Show($"Error finding d: {ex.Message}");
             }
         }
 
@@ -192,7 +187,7 @@ namespace WpfRSA
                     string.IsNullOrWhiteSpace(eTextBox.Text) ||
                     string.IsNullOrWhiteSpace(nTextBox.Text))
                 {
-                    MessageBox.Show("Please enter message (m), public exponent (e), and modulus (n) values.");
+                    Log("Please enter message (m), public exponent (e), and modulus (n) values.");
                     return;
                 }
 
@@ -228,7 +223,6 @@ namespace WpfRSA
             catch (Exception ex)
             {
                 Log($"Error encrypting message: {ex.Message}");
-                MessageBox.Show($"Error encrypting message: {ex.Message}");
             }
         }
 
@@ -243,7 +237,7 @@ namespace WpfRSA
                     string.IsNullOrWhiteSpace(dTextBox.Text) ||
                     string.IsNullOrWhiteSpace(nTextBox.Text))
                 {
-                    MessageBox.Show("Please enter ciphertext (c), private exponent (d), and modulus (n) values.");
+                    Log("Please enter ciphertext (c), private exponent (d), and modulus (n) values.");
                     return;
                 }
 
@@ -268,7 +262,6 @@ namespace WpfRSA
             catch (Exception ex)
             {
                 Log($"Error decrypting message: {ex.Message}");
-                MessageBox.Show($"Error decrypting message: {ex.Message}");
             }
         }
 
@@ -281,7 +274,7 @@ namespace WpfRSA
             {
                 if (string.IsNullOrEmpty(asciiInputTextBox.Text))
                 {
-                    MessageBox.Show("Please enter an ASCII text to convert.");
+                    Log("Please enter an ASCII text to convert.");
                     return;
                 }
 
@@ -293,7 +286,6 @@ namespace WpfRSA
             catch (Exception ex)
             {
                 Log($"Error converting ASCII to integer: {ex.Message}");
-                MessageBox.Show($"Error converting ASCII to integer: {ex.Message}");
             }
         }
 
@@ -326,7 +318,7 @@ namespace WpfRSA
                 }
                 else
                 {
-                    MessageBox.Show("Please enter or decrypt a numeric message to convert to ASCII.");
+                    Log("Please enter or decrypt a numeric message to convert to ASCII.");
                     return;
                 }
 
@@ -338,7 +330,6 @@ namespace WpfRSA
             catch (Exception ex)
             {
                 Log($"Error in HandleConvertNumericToAscii: {ex.Message}");
-                MessageBox.Show($"Error converting integer to ASCII: {ex.Message}");
             }
         }
 
@@ -346,58 +337,14 @@ namespace WpfRSA
         /// <summary>
         /// Handles messages that are too large for the current key
         /// </summary>
-        /// <returns>True if keys were regenerated, false otherwise</returns>
+        /// <returns>Always false. Auto-regenerating keys silently would violate
+        /// spec M4 (validate, never fallback) — the user must explicitly request
+        /// new larger primes via the Generate buttons.</returns>
         private bool HandleLargeMessage(BigInteger message, BigInteger n)
         {
-            MessageBoxResult result = MessageBox.Show(
-                $"Message value {message} is too large for the current key.\n\n" +
-                $"The message must be between 1 and {n - 1}.\n\n" +
-                "Would you like to automatically generate larger primes to accommodate this message?",
-                "Message Too Large",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question);
-
-            if (result == MessageBoxResult.Yes)
-            {
-                try
-                {
-                    // Generate new keys for the large message
-                    var keys = rsaService.GenerateKeysForLargeMessage(message);
-
-                    // Update UI with new values
-                    pTextBox.Text = keys.p.ToString();
-                    qTextBox.Text = keys.q.ToString();
-                    nTextBox.Text = keys.n.ToString();
-                    eTextBox.Text = keys.e.ToString();
-
-                    // Update the min and max prime text boxes to reflect the new range used
-                    int minPrimeValue = Math.Min(keys.p, keys.q);
-                    int maxPrimeValue = Math.Max(keys.p, keys.q);
-
-                    // Round down min value slightly to show a range
-                    int minRounded = Math.Max(10, (int)(minPrimeValue * 0.8));
-                    // Round up max value slightly to show a range
-                    int maxRounded = (int)(maxPrimeValue * 1.2);
-
-                    minPrimeTextBox.Text = minRounded.ToString();
-                    maxPrimeTextBox.Text = maxRounded.ToString();
-
-                    // Log that we've updated the prime ranges
-                    Log($"Updated prime ranges to match newly generated keys: {minRounded} to {maxRounded}");
-
-                    return true;
-                }
-                catch (Exception ex)
-                {
-                    Log($"Failed to generate larger keys: {ex.Message}");
-                    return false;
-                }
-            }
-            else
-            {
-                Log($"WARNING: Message value {message} exceeds modulus n = {n}. Encryption aborted.");
-                return false;
-            }
+            Log($"REFUSED: message value {message} exceeds modulus n = {n - 1}.");
+            Log($"  fix: regenerate primes p,q so that n > {message}, then encrypt again.");
+            return false;
         }
 
         /// <summary>

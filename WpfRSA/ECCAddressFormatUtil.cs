@@ -83,19 +83,54 @@ namespace WpfRSA
         return result.ToString();
     }
 
-    // Compute Ethereum address: Keccak-256 of public key, take last 20 bytes
-    // EDUCATIONAL NOTE: Real Ethereum addresses require Keccak-256 hashing.
-    // SHA-256 is used here as a demonstration of the address derivation workflow.
-    // Addresses produced are structurally valid but NOT usable on the Ethereum network.
+    // Compute Ethereum address: Keccak-256 of the uncompressed public key (X||Y, no 0x04
+    // prefix per Ethereum spec), take the last 20 bytes, then apply EIP-55 mixed-case
+    // checksum encoding.
+    //
+    // This uses the in-house managed Keccak-256 implementation in WpfRSA.Crypto.Keccak256
+    // (original Keccak with 0x01 padding, NOT FIPS-202 SHA3-256 with 0x06). The resulting
+    // addresses are byte-for-byte identical to those produced by Ethereum tooling for the
+    // same (X, Y) coordinates.
+    //
+    // Caveat that remains: this app's secp256k1 key generation falls back to NIST P-256
+    // because Windows CNG does not expose secp256k1. So the *derivation algorithm* is real
+    // Ethereum, but the *key material* is curve-substituted. That caveat is surfaced in the
+    // ECC pipeline status panel — not silently glossed over.
     private static string GetEthereumAddress(byte[] publicKey)
     {
-        using (var sha256 = SHA256.Create()) // Educational stand-in for Keccak-256
+        byte[] hash = WpfRSA.Crypto.Keccak256.ComputeHash(publicKey);
+        byte[] address = new byte[20];
+        Buffer.BlockCopy(hash, hash.Length - 20, address, 0, 20);
+        string lower = BitConverter.ToString(address).Replace("-", "").ToLowerInvariant();
+        return "0x" + ApplyEip55Checksum(lower);
+    }
+
+    /// <summary>
+    /// EIP-55 checksum encoding: hash the lowercase hex address (as ASCII) with Keccak-256;
+    /// for each hex character that is a-f, uppercase it iff the corresponding nibble in the
+    /// hash is &gt;= 8. Digits are left untouched. The result is a mixed-case address that
+    /// every compliant Ethereum wallet/library recognises as valid.
+    /// </summary>
+    private static string ApplyEip55Checksum(string lowercaseHex)
+    {
+        if (string.IsNullOrEmpty(lowercaseHex))
+            throw new ArgumentException("Address hex cannot be null or empty", nameof(lowercaseHex));
+
+        byte[] hashOfHex = WpfRSA.Crypto.Keccak256.ComputeHash(Encoding.ASCII.GetBytes(lowercaseHex));
+        var sb = new StringBuilder(lowercaseHex.Length);
+        for (int i = 0; i < lowercaseHex.Length; i++)
         {
-            byte[] hash = sha256.ComputeHash(publicKey);
-            byte[] address = new byte[20];
-            Buffer.BlockCopy(hash, hash.Length - 20, address, 0, 20);
-            return "0x" + BitConverter.ToString(address).Replace("-", "").ToLower();
+            char c = lowercaseHex[i];
+            if (c >= '0' && c <= '9')
+            {
+                sb.Append(c);
+                continue;
+            }
+            // Pull the i-th hex nibble from hashOfHex.
+            int nibble = (hashOfHex[i / 2] >> ((1 - (i % 2)) * 4)) & 0xF;
+            sb.Append(nibble >= 8 ? char.ToUpperInvariant(c) : c);
         }
+        return sb.ToString();
     }
 
     // Format public key as specified address type

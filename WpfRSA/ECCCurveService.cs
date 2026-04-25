@@ -59,7 +59,7 @@ namespace WpfRSA
         /// <summary>
         /// Gets or sets parameter a in the curve equation y² = x³ + ax + b (mod p)
         /// </summary>
-        public double CurveParameterA
+        public BigInteger CurveParameterA
         {
             get { return currentCurve.A; }
             set
@@ -82,7 +82,7 @@ namespace WpfRSA
         /// <summary>
         /// Gets or sets parameter b in the curve equation y² = x³ + ax + b (mod p)
         /// </summary>
-        public double CurveParameterB
+        public BigInteger CurveParameterB
         {
             get { return currentCurve.B; }
             set
@@ -131,7 +131,7 @@ namespace WpfRSA
         /// <param name="a">Coefficient a in y² = x³ + ax + b (mod p)</param>
         /// <param name="b">Coefficient b in y² = x³ + ax + b (mod p)</param>
         /// <param name="p">Prime modulus p in y² = x³ + ax + b (mod p)</param>
-        public void SetCustomCurveParameters(double a, double b, BigInteger p)
+        public void SetCustomCurveParameters(BigInteger a, BigInteger b, BigInteger p)
         {
             currentCurve = StandardCurves.CreateCustomCurve(a, b, p);
             useCustomParameters = true;
@@ -156,7 +156,7 @@ namespace WpfRSA
         /// Gets the complete parameters for the current elliptic curve.
         /// </summary>
         /// <returns>A tuple containing all curve parameters: a, b, p, G, h, n</returns>
-        public (double a, double b, BigInteger p, (string Gx, string Gy) G, int h, BigInteger n) GetFullCurveParameters()
+        public (BigInteger a, BigInteger b, BigInteger p, (string Gx, string Gy) G, int h, BigInteger n) GetFullCurveParameters()
         {
             return (
                 currentCurve.A,
@@ -181,7 +181,7 @@ namespace WpfRSA
         /// Gets the complete parameters (a, b, p) for the current elliptic curve.
         /// </summary>
         /// <returns>A tuple containing the actual curve parameters: a, b, and prime modulus p</returns>
-        public (double a, double b, BigInteger p) GetCurveParameters()
+        public (BigInteger a, BigInteger b, BigInteger p) GetCurveParameters()
         {
             return (currentCurve.A, currentCurve.B, currentCurve.P);
         }
@@ -216,8 +216,10 @@ namespace WpfRSA
                 return -1;
 
             int intP = (int)p;
-            int intA = (int)currentCurve.A;
-            int intB = (int)currentCurve.B;
+            // For toy curves, A and B are guaranteed to fit in an int (validated by curve choice).
+            // Cast through long first so a negative BigInteger (e.g. -3) survives correctly.
+            int intA = (int)(long)currentCurve.A;
+            int intB = (int)(long)currentCurve.B;
 
             // Add the point at infinity
             count++;

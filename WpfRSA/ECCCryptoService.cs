@@ -51,7 +51,7 @@ namespace WpfRSA
         /// <summary>
         /// Gets or sets parameter a in the curve equation.
         /// </summary>
-        public double CurveParameterA
+        public System.Numerics.BigInteger CurveParameterA
         {
             get { return curveService.CurveParameterA; }
             set { curveService.CurveParameterA = value; }
@@ -60,7 +60,7 @@ namespace WpfRSA
         /// <summary>
         /// Gets or sets parameter b in the curve equation.
         /// </summary>
-        public double CurveParameterB
+        public System.Numerics.BigInteger CurveParameterB
         {
             get { return curveService.CurveParameterB; }
             set { curveService.CurveParameterB = value; }
@@ -78,7 +78,7 @@ namespace WpfRSA
         /// <summary>
         /// Sets custom curve parameters.
         /// </summary>
-        public void SetCustomCurveParameters(double a, double b, System.Numerics.BigInteger p)
+        public void SetCustomCurveParameters(System.Numerics.BigInteger a, System.Numerics.BigInteger b, System.Numerics.BigInteger p)
         {
             curveService.SetCustomCurveParameters(a, b, p);
         }
@@ -110,7 +110,7 @@ namespace WpfRSA
         /// <summary>
         /// Gets the full curve parameters.
         /// </summary>
-        public (double a, double b, System.Numerics.BigInteger p, (string Gx, string Gy) G, int h, System.Numerics.BigInteger n) GetFullCurveParameters()
+        public (System.Numerics.BigInteger a, System.Numerics.BigInteger b, System.Numerics.BigInteger p, (string Gx, string Gy) G, int h, System.Numerics.BigInteger n) GetFullCurveParameters()
         {
             return curveService.GetFullCurveParameters();
         }
@@ -118,7 +118,7 @@ namespace WpfRSA
         /// <summary>
         /// Gets basic curve parameters.
         /// </summary>
-        public (double a, double b, System.Numerics.BigInteger p) GetCurveParameters()
+        public (System.Numerics.BigInteger a, System.Numerics.BigInteger b, System.Numerics.BigInteger p) GetCurveParameters()
         {
             return curveService.GetCurveParameters();
         }
@@ -140,7 +140,24 @@ namespace WpfRSA
         /// </summary>
         public (string privateKeyHash, string publicKey, string publicKeyX, string publicKeyY) GenerateKeys(string method)
         {
+            // Push the current curve domain parameters into the key manager so
+            // that Manual (Point Operations) and Deterministic modes have a
+            // real (a, b, p, G, n, h) tuple to work with. Without this push
+            // the manager would see zeros and silently fail — exactly the kind
+            // of silent fallback the project spec forbids.
+            keyManager.SetCurveParameters(curveService.GetFullCurveParameters());
             return keyManager.GenerateKeys(curveService.SelectedCurveName, method);
+        }
+
+        /// <summary>
+        /// Generates new ECC keys using the specified method and an explicit
+        /// seed string for Deterministic mode. For other methods the seed is
+        /// ignored (and therefore optional at the UI level).
+        /// </summary>
+        public (string privateKeyHash, string publicKey, string publicKeyX, string publicKeyY) GenerateKeys(string method, string seed)
+        {
+            keyManager.SetCurveParameters(curveService.GetFullCurveParameters());
+            return keyManager.GenerateKeys(curveService.SelectedCurveName, method, seed);
         }
 
         /// <summary>
@@ -166,6 +183,21 @@ namespace WpfRSA
         {
             return keyManager.GetPublicKeyBlob();
         }
+
+        /// <summary>
+        /// Gets the real private scalar d in uppercase hex, or null if unavailable.
+        /// </summary>
+        public string GetPrivateScalarHex() => keyManager.GetPrivateScalarHex();
+
+        /// <summary>
+        /// Gets the real public point Qx in uppercase hex.
+        /// </summary>
+        public string GetPublicQxHex() => keyManager.GetPublicQxHex();
+
+        /// <summary>
+        /// Gets the real public point Qy in uppercase hex.
+        /// </summary>
+        public string GetPublicQyHex() => keyManager.GetPublicQyHex();
 
         #endregion
 
@@ -206,6 +238,18 @@ namespace WpfRSA
         {
             return signatureService.VerifySignature(message, signatureBase64);
         }
+
+        /// <summary>r-component of the most recent ECDSA signature, uppercase hex.</summary>
+        public string LastSignatureRHex => signatureService.LastSignatureRHex;
+
+        /// <summary>s-component of the most recent ECDSA signature, uppercase hex.</summary>
+        public string LastSignatureSHex => signatureService.LastSignatureSHex;
+
+        /// <summary>Hex digest of the most recent message that was signed/verified.</summary>
+        public string LastMessageHashHex => signatureService.LastMessageHashHex;
+
+        /// <summary>Hash algorithm used for the most recent ECDSA operation.</summary>
+        public string LastHashAlgorithm => signatureService.LastHashAlgorithm;
 
         #endregion
 

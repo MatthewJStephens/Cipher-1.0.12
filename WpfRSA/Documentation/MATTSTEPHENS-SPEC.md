@@ -1,6 +1,6 @@
 # MattJStephens Engineering Specification
 
-**Version**: 1.7
+**Version**: 1.8
 **Author**: Matt J Stephens
 **Date**: 2025
 **Scope**: All software authored by Matt J Stephens (MJS Semantic Engineering,
@@ -235,7 +235,25 @@ Debug.Assert(entityCount >= 0, "Entity count cannot be negative");
 Debug.Assert(score >= 0.0 && score <= 1.0, "Score out of normalised range");
 ```
 
-*Origin: JPL Rule 5, adapted. JPL's original targets embedded C with ~30 functions
+**Amendment (v1.8) -- Debug.Assert is forbidden in interactive WPF code paths.**
+Under the default Windows assertion handler, `Debug.Assert` opens a modal dialog,
+which violates the no-dialogs rule (every message must route to the in-window
+debug TextBox or pinned working log). In WPF projects (Cipher / WpfRSA and any
+future WPF app) the equivalent invariant guard is:
+
+```csharp
+if (!(score >= 0.0 && score <= 1.0))
+    throw new InvalidOperationException("Score out of normalised range");
+// caller's try/catch -> LogError(...) -> TextBoxDebug / TextBoxWorking
+```
+
+This preserves JPL Rule 5's intent (machine-checkable invariant documentation
+that fails loudly on violation) while routing the failure through the same
+logging surface as every other diagnostic. Console / service tier code outside
+the UI process may continue to use `Debug.Assert` where no dialog handler is
+attached.
+
+*Origin: JPL Rule 5, adapted.
 per module. In a WPF application with 400+ methods (many trivial event handlers
 and property accessors), a blanket "2 per method" target produces noise rather
 than signal. The adapted rule preserves JPL's intent (machine-checkable invariant

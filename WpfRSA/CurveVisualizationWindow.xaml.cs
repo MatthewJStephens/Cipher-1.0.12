@@ -119,6 +119,235 @@ namespace WpfRSA
             Redraw();
         }
 
+        /// <summary>
+        /// Audit item 13: real k\u00B7G computation against the visualization
+        /// field. Uses <see cref="WpfRSA.Ecc.ManagedEccMath"/> (the same
+        /// substrate that powers <c>ECCKeyManager.GenerateKeysUsingPointOperations</c>)
+        /// so the slider exercises the production point-arithmetic path \u2014
+        /// it is not a separate toy implementation.
+        /// </summary>
+        private void SliderScalarK_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (TextScalarK == null || TextScalarPoint == null) return;
+
+            int k = (int)Math.Round(e.NewValue);
+            TextScalarK.Text = k.ToString();
+
+            var (visualA, visualB, visualP) = GetVisualParams();
+            BigInteger a = (BigInteger)(long)visualA;
+            BigInteger b = (BigInteger)(long)visualB;
+            BigInteger p = visualP;
+
+            var generator = FindVisualizationGenerator(a, b, p);
+            if (generator.IsInfinity)
+            {
+                TextScalarPoint.Text = "k\u00B7G = (no valid generator on this visualization curve)";
+                TextScalarSteps.Text = "";
+                RedrawScalarHighlight(Ecc.ManagedEccMath.AffinePoint.Infinity);
+                return;
+            }
+
+            var steps = new System.Text.StringBuilder();
+            int stepCount = 0;
+            var walk = new List<Ecc.ManagedEccMath.AffinePoint> { generator };
+            var result = Ecc.ManagedEccMath.Multiply(k, generator, a, p, onStep: (bit, op, pt) =>
+            {
+                stepCount++;
+                if (stepCount <= 6)
+                    steps.Append($"bit{bit} {op}\u2192{pt}; ");
+                if (!pt.IsInfinity) walk.Add(pt);
+            });
+            _lastScalarWalk = walk;
+
+            TextScalarPoint.Text = result.IsInfinity
+                ? $"{k}\u00B7G = O (identity \u2014 k is a multiple of subgroup order)"
+                : $"{k}\u00B7G = ({result.X}, {result.Y})  [G = ({generator.X}, {generator.Y})]";
+            TextScalarSteps.Text = stepCount == 0
+                ? "k = 0 \u2192 no operations."
+                : $"{stepCount} double/add steps. {steps}{(stepCount > 6 ? "\u2026" : "")}";
+
+            RedrawScalarVectors(walk);
+            RedrawScalarHighlight(result);
+        }
+
+        private void CheckShowScalarVectors_Changed(object sender, RoutedEventArgs e)
+        {
+            RedrawScalarVectors(_lastScalarWalk);
+        }
+
+        private void ButtonScalarVectorsHelp_Click(object sender, RoutedEventArgs e)
+        {
+            TextScalarSteps.Text =
+                "Each mauve arrow is one step of double-and-add computing k·G. " +
+                "Walk starts at G (green); each 'double' (D) or 'add' (A) jumps the " +
+                "accumulator to a new curve point and an arrow is drawn there. The " +
+                "final gold dot is k·G. Arrows are straight because in 𝔽_p there is no " +
+                "geometry between dots — a curved path would imply structure that " +
+                "doesn't exist. The pink curve is the real-number curve, drawn for " +
+                "intuition only; the actual group is the blue dot lattice. Earlier " +
+                "hops are faded so the latest stand out. Same operations CNG / " +
+                "BouncyCastle run on real 256–521-bit curves; here p ≤ 211 so the " +
+                "walk is visible. (Click a new k or Reset to restore status.)";
+        }
+
+        private void RedrawScalarVectors(List<Ecc.ManagedEccMath.AffinePoint> walk)
+        {
+            foreach (var el in _scalarVectorElements)
+                CurveCanvas.Children.Remove(el);
+            _scalarVectorElements.Clear();
+
+            if (CheckShowScalarVectors == null || CheckShowScalarVectors.IsChecked != true) return;
+            if (walk == null || walk.Count < 2) return;
+
+            double w = CurveCanvas.ActualWidth;
+            double h = CurveCanvas.ActualHeight;
+            if (w <= 0 || h <= 0) return;
+            double margin = 32;
+            var (_, _, visualP) = GetVisualParams();
+            double plotW = w - 2 * margin;
+            double plotH = h - 2 * margin;
+
+            int segments = walk.Count - 1;
+            for (int i = 0; i < segments; i++)
+            {
+                var a0 = walk[i];
+                var a1 = walk[i + 1];
+                if (a0.IsInfinity || a1.IsInfinity) continue;
+                if (a0.X < 0 || a0.X >= visualP || a0.Y < 0 || a0.Y >= visualP) continue;
+                if (a1.X < 0 || a1.X >= visualP || a1.Y < 0 || a1.Y >= visualP) continue;
+
+                double x1 = margin + (double)a0.X / visualP * plotW;
+                double y1 = margin + (1.0 - (double)a0.Y / visualP) * plotH;
+                double x2 = margin + (double)a1.X / visualP * plotW;
+                double y2 = margin + (1.0 - (double)a1.Y / visualP) * plotH;
+
+                // Fade older segments; newest segment at full opacity.
+                double op = 0.35 + 0.65 * ((double)(i + 1) / segments);
+
+                var line = new Line
+                {
+                    X1 = x1, Y1 = y1, X2 = x2, Y2 = y2,
+                    Stroke = BrScalarVector,
+                    StrokeThickness = 1.5,
+                    Opacity = op,
+                    IsHitTestVisible = false,
+                    ToolTip = $"step {i + 1}: ({a0.X},{a0.Y}) \u2192 ({a1.X},{a1.Y})"
+                };
+                CurveCanvas.Children.Add(line);
+                _scalarVectorElements.Add(line);
+
+                // Arrowhead at endpoint.
+                double dx = x2 - x1;
+                double dy = y2 - y1;
+                double len = Math.Sqrt(dx * dx + dy * dy);
+                if (len < 1e-3) continue;
+                double ux = dx / len;
+                double uy = dy / len;
+                double headLen = 7.0;
+                double headW = 4.0;
+                double bx = x2 - ux * headLen;
+                double by = y2 - uy * headLen;
+                double px1 = bx + (-uy) * headW;
+                double py1 = by + (ux) * headW;
+                double px2 = bx - (-uy) * headW;
+                double py2 = by - (ux) * headW;
+
+                var head = new Polygon
+                {
+                    Points = new PointCollection
+                    {
+                        new Point(x2, y2),
+                        new Point(px1, py1),
+                        new Point(px2, py2)
+                    },
+                    Fill = BrScalarVector,
+                    Opacity = op,
+                    IsHitTestVisible = false
+                };
+                CurveCanvas.Children.Add(head);
+                _scalarVectorElements.Add(head);
+            }
+        }
+
+        /// <summary>
+        /// Picks a generator suitable for the small visualization field. Prefers
+        /// the curve's configured Gx/Gy when they actually lie on the
+        /// visualization curve; otherwise scans for the smallest x with a valid
+        /// y. No fallback / guessing: returns Infinity (and the caller refuses)
+        /// when the visualization field genuinely has no affine points.
+        /// </summary>
+        private Ecc.ManagedEccMath.AffinePoint FindVisualizationGenerator(
+            BigInteger a, BigInteger b, BigInteger p)
+        {
+            // Try configured Gx/Gy first \u2014 they are only useful if they fit the small field.
+            var fullParams = eccService.GetFullCurveParameters();
+            if (BigInteger.TryParse(fullParams.G.Gx, out BigInteger gx)
+                && BigInteger.TryParse(fullParams.G.Gy, out BigInteger gy)
+                && gx >= 0 && gx < p && gy >= 0 && gy < p)
+            {
+                var candidate = Ecc.ManagedEccMath.AffinePoint.FromAffine(gx, gy);
+                if (Ecc.ManagedEccMath.IsOnCurve(candidate, a, b, p))
+                    return candidate;
+            }
+
+            // Otherwise scan the field for the first solution.
+            for (BigInteger x = 0; x < p; x++)
+            {
+                BigInteger rhs = Ecc.ManagedEccMath.Mod(BigInteger.ModPow(x, 3, p) + a * x + b, p);
+                for (BigInteger y = 0; y < p; y++)
+                {
+                    if (Ecc.ManagedEccMath.Mod(y * y, p) == rhs)
+                        return Ecc.ManagedEccMath.AffinePoint.FromAffine(x, y);
+                }
+            }
+            return Ecc.ManagedEccMath.AffinePoint.Infinity;
+        }
+
+        // The current scalar-highlight dot, retained so a Redraw can re-place it.
+        private Ellipse _scalarHighlight;
+        private Ecc.ManagedEccMath.AffinePoint _lastScalarResult = Ecc.ManagedEccMath.AffinePoint.Infinity;
+
+        // Step-vector overlay state (shows the double-and-add walk from G to k·G)
+        private readonly List<UIElement> _scalarVectorElements = new List<UIElement>();
+        private List<Ecc.ManagedEccMath.AffinePoint> _lastScalarWalk = new List<Ecc.ManagedEccMath.AffinePoint>();
+        private static readonly Brush BrScalarVector = new SolidColorBrush(Color.FromRgb(0xCB, 0xA6, 0xF7)); // mauve
+
+        private void RedrawScalarHighlight(Ecc.ManagedEccMath.AffinePoint point)
+        {
+            _lastScalarResult = point;
+            if (_scalarHighlight != null)
+            {
+                CurveCanvas.Children.Remove(_scalarHighlight);
+                _scalarHighlight = null;
+            }
+            if (point.IsInfinity) return;
+
+            double w = CurveCanvas.ActualWidth;
+            double h = CurveCanvas.ActualHeight;
+            if (w <= 0 || h <= 0) return;
+            double margin = 32;
+            var (_, _, visualP) = GetVisualParams();
+            if (point.X < 0 || point.X >= visualP || point.Y < 0 || point.Y >= visualP) return;
+
+            double plotW = w - 2 * margin;
+            double plotH = h - 2 * margin;
+            double px = margin + (double)point.X / visualP * plotW;
+            double py = margin + (1.0 - (double)point.Y / visualP) * plotH;
+
+            _scalarHighlight = new Ellipse
+            {
+                Width = 14, Height = 14,
+                Stroke = new SolidColorBrush(Color.FromRgb(0xF9, 0xE2, 0xAF)), // gold (yellow)
+                StrokeThickness = 2.5,
+                Fill = new SolidColorBrush(Color.FromArgb(0x80, 0xF9, 0xE2, 0xAF)),
+                IsHitTestVisible = false,
+            };
+            _scalarHighlight.ToolTip = $"k\u00B7G = ({point.X}, {point.Y})";
+            Canvas.SetLeft(_scalarHighlight, px - 7);
+            Canvas.SetTop(_scalarHighlight, py - 7);
+            CurveCanvas.Children.Add(_scalarHighlight);
+        }
+
         private void CurveCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             Redraw();
@@ -190,6 +419,12 @@ namespace WpfRSA
             TextPointCount.Text = $"Points: {_lastPointCount}";
 
             UpdateInfoPanel();
+
+            // Re-overlay the scalar-multiplication highlight (cleared with the canvas).
+            _scalarHighlight = null;
+            _scalarVectorElements.Clear();
+            RedrawScalarVectors(_lastScalarWalk);
+            RedrawScalarHighlight(_lastScalarResult);
         }
 
         // ──────────────────────────────────────────────
@@ -527,10 +762,11 @@ namespace WpfRSA
             return n.ToString();
         }
 
-        private static string FormatLargeNumber(double value)
+        private static string FormatLargeNumber(BigInteger value)
         {
-            if (Math.Abs(value) > 1e15)
-                return $"~{value:E4}";
+            BigInteger abs = BigInteger.Abs(value);
+            if (abs > BigInteger.Pow(10, 15))
+                return $"~2^{Math.Log((double)abs, 2):F0}";
             return value.ToString();
         }
 

@@ -168,15 +168,15 @@ namespace WpfRSA
         /// <summary>
         /// Updates curve parameters in the UI
         /// </summary>
-        private void UpdateCurveParameters((double a, double b, BigInteger p, (string Gx, string Gy) G, int h, BigInteger n) parameters)
+        private void UpdateCurveParameters((BigInteger a, BigInteger b, BigInteger p, (string Gx, string Gy) G, int h, BigInteger n) parameters)
         {
-            // Format a value
+            // a is shown verbatim as an integer (curves use small or signed values like -3, 0, etc.)
             curveATextBox.Text = parameters.a.ToString();
 
-            // For b, which might be a very large number
-            if (parameters.b > 1000000)
+            // For b, which can be a 256-bit value on NIST curves: show in compact ≈21-bit form when huge.
+            if (BigInteger.Abs(parameters.b) > 1000000)
             {
-                curveBTextBox.Text = parameters.b.ToString("G3");
+                curveBTextBox.Text = $"≈2^{Math.Log((double)BigInteger.Abs(parameters.b), 2):F0}";
             }
             else
             {
@@ -238,14 +238,21 @@ namespace WpfRSA
         /// <summary>
         /// Updates a curve parameter from a TextBox
         /// </summary>
-        private void UpdateCurveParameterFromTextBox(TextBox textBox, Action<double> setParameter, string parameterName)
+        private void UpdateCurveParameterFromTextBox(TextBox textBox, Action<BigInteger> setParameter, string parameterName)
         {
             try
             {
                 if (!string.IsNullOrWhiteSpace(textBox.Text))
                 {
-                    double value = double.Parse(textBox.Text);
-                    setParameter(value); // Set the parameter
+                    // Validation-first per project spec: reject anything that
+                    // isn't a parseable integer rather than silently coercing.
+                    if (!BigInteger.TryParse(textBox.Text, out BigInteger value))
+                    {
+                        Log($"Curve parameter {parameterName} must be an integer. Value '{textBox.Text}' was rejected.");
+                        return;
+                    }
+
+                    setParameter(value);
                     SwitchToCustomCurve();
                     curveEquationTextBox.Text = eccService.GetCurveEquation();
                     Log($"Updated curve parameter {parameterName} = {value}");
@@ -253,7 +260,6 @@ namespace WpfRSA
             }
             catch (Exception ex)
             {
-                // Only show error if the text box is not empty (to avoid errors during initialization)
                 if (!string.IsNullOrWhiteSpace(textBox.Text))
                 {
                     Log($"Error setting curve parameter {parameterName}: {ex.Message}");
@@ -294,11 +300,11 @@ namespace WpfRSA
         /// <summary>
         /// Logs curve parameters to the log output
         /// </summary>
-        private void LogCurveParameters(string curveName, (double a, double b, BigInteger p, (string Gx, string Gy) G, int h, BigInteger n) parameters)
+        private void LogCurveParameters(string curveName, (BigInteger a, BigInteger b, BigInteger p, (string Gx, string Gy) G, int h, BigInteger n) parameters)
         {
             Log($"Loaded parameters for curve {curveName}:");
             Log($"  a = {parameters.a}");
-            Log($"  b = {parameters.b}");
+            Log($"  b = {(BigInteger.Abs(parameters.b) > 1000 ? $"~2^{Math.Log((double)BigInteger.Abs(parameters.b), 2):F0}" : parameters.b.ToString())}");
             Log($"  p = {(parameters.p > 1000 ? $"~2^{Math.Log((double)parameters.p, 2):F0}" : parameters.p.ToString())}");
             Log($"  G = ({FormatHexString(parameters.G.Gx)}, {FormatHexString(parameters.G.Gy)})");
             Log($"  h = {parameters.h}");
