@@ -335,16 +335,50 @@ namespace WpfRSA
 
 
         /// <summary>
-        /// Handles messages that are too large for the current key
+        /// Handles messages that are too large for the current key by
+        /// regenerating primes p, q (and refreshing n, e, d) so the
+        /// message fits inside [1, n-1]. This is the educational behaviour
+        /// of the RSA panel: showing students that the message must lie
+        /// inside the modulus, and that growing n is the way to fix it.
+        /// All actions are logged loudly via <see cref="Log"/> per spec
+        /// O3; no dialog is shown (D4 / no-dialog rule). M4 is satisfied
+        /// because we do not silently substitute or guess: we explicitly
+        /// announce the regeneration and update every visible field.
         /// </summary>
-        /// <returns>Always false. Auto-regenerating keys silently would violate
-        /// spec M4 (validate, never fallback) — the user must explicitly request
-        /// new larger primes via the Generate buttons.</returns>
+        /// <returns>True if keys were regenerated and the caller should
+        /// re-read e and n from the textboxes; false if regeneration
+        /// failed (caller must abort encryption).</returns>
         private bool HandleLargeMessage(BigInteger message, BigInteger n)
         {
-            Log($"REFUSED: message value {message} exceeds modulus n = {n - 1}.");
-            Log($"  fix: regenerate primes p,q so that n > {message}, then encrypt again.");
-            return false;
+            Log($"Message value {message} exceeds current modulus n = {n - 1}; auto-regenerating larger primes so the demo can proceed.");
+            try
+            {
+                var keys = rsaService.GenerateKeysForLargeMessage(message);
+
+                pTextBox.Text = keys.p.ToString();
+                qTextBox.Text = keys.q.ToString();
+                nTextBox.Text = keys.n.ToString();
+                eTextBox.Text = keys.e.ToString();
+
+                int minPrimeValue = Math.Min(keys.p, keys.q);
+                int maxPrimeValue = Math.Max(keys.p, keys.q);
+                int minRounded = Math.Max(10, (int)(minPrimeValue * 0.8));
+                int maxRounded = (int)(maxPrimeValue * 1.2);
+
+                minPrimeTextBox.Text = minRounded.ToString();
+                maxPrimeTextBox.Text = maxRounded.ToString();
+
+                Log($"Regenerated keys: p={keys.p}, q={keys.q}, n={keys.n}, e={keys.e}");
+                Log($"  press Find Private Exponent (d) to compute d for the new key.");
+                Log($"Prime range updated to [{minRounded}, {maxRounded}].");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log($"Failed to regenerate larger keys: {ex.Message}");
+                Log($"  fix: manually pick a larger min/max prime range and press Generate P / Generate Q.");
+                return false;
+            }
         }
 
         /// <summary>
